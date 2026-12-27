@@ -1,0 +1,33 @@
+# Unity generated
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+# IDE / OS
+.vs/
+.idea/
+*.csproj
+*.sln
+*.suo
+*.user
+.DS_Store
+# Build outputs / backups
+*.apk
+*.aab
+*.ipa
+*.unitypackage
+*.bak
+# Private personal assets - never commit
+private_menu_bg.jpg
+**/private_menu_bg.jpg
+# Secrets
+*.env
+*.ulf
+*.alf
+*.key
+*.pem

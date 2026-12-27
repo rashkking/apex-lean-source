@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en-us">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Apex Lean - made by king yarrr</title>
+    <link rel="shortcut icon" href="TemplateData/favicon.ico">
+    <link rel="stylesheet" href="TemplateData/style.css">
+  <style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;position:fixed;inset:0;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}background:#05070d;font-family:-apple-system,Helvetica,Arial,sans-serif}#unity-container{position:fixed!important;inset:0;width:100dvw!important;height:100dvh!important;max-width:100dvw;max-height:100dvh;overflow:hidden;touch-action:none}#unity-canvas{position:absolute!important;left:0;top:0;width:100dvw!important;height:100dvh!important;max-width:100dvw;max-height:100dvh;display:block;touch-action:none}#unity-footer{display:none!important}
+#apex-loading{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 125%,#4a0e16 0%,#0a0f1e 55%,#05070d 100%);color:#fff;text-align:center;padding:20px;box-sizing:border-box}
+#apex-loading h1{font-size:min(13vw,84px);font-style:italic;font-weight:900;letter-spacing:1px;margin:0;line-height:1;text-shadow:0 4px 24px rgba(217,20,32,.55)}
+#apex-loading h1 span{color:#e01420}
+#apex-loading .by{opacity:.85;margin:6px 0 26px;font-size:min(4vw,17px)}
+#apex-bar-wrap{width:min(72vw,560px);height:14px;background:rgba(255,255,255,.13);border-radius:999px;overflow:hidden;margin-top:10px}
+#apex-bar{height:100%;width:0%;background:linear-gradient(90deg,#8f0d16,#e01420,#ff5a3c);border-radius:999px;transition:width .25s}
+#apex-pct{font-size:min(6vw,26px);font-weight:800;font-style:italic;margin:12px 0 4px}
+#apex-tip{opacity:.75;font-size:min(3.6vw,15px);max-width:560px;line-height:1.5}
+#unity-loading-bar{display:none!important}</style></head>
+  <body>
+    <div id="unity-container" class="unity-desktop">
+      <canvas id="unity-canvas" width=1280 height=720 tabindex="-1"></canvas>
+      <div id="apex-loading">
+        <h1>APEX <span>LEAN</span></h1>
+        <div class="by">made by king yarrr</div>
+        <div id="apex-bar-wrap"><div id="apex-bar"></div></div>
+        <div id="apex-pct">0%</div>
+        <div id="apex-tip">Loading motor + track HD...<br>GAS / REM di kanan, steer di kiri. Putar HP landscape ya.</div>
+      </div>
+      <div id="unity-loading-bar">
+        <div id="unity-logo"></div>
+        <div id="unity-progress-bar-empty">
+          <div id="unity-progress-bar-full"></div>
+        </div>
+      </div>
+      <div id="unity-warning"> </div>
+      <div id="unity-footer">
+        <div id="unity-logo-title-footer"></div>
+        <div id="unity-fullscreen-button"></div>
+        <div id="unity-build-title">Apex Lean</div>
+      </div>
+    </div>
+    <script>
+      // Zoom lock (pencegahan Safari, 2026-12-27): pinch, double-tap,
+      // gesture, dblclick semua diblokir. preventDefault tidak
+      // menghentikan event ke Unity, kontrol touch tetap jalan.
+      ['gesturestart','gesturechange','gestureend','dblclick','contextmenu'].forEach(function(t){
+        document.addEventListener(t, function(e){ e.preventDefault(); }, {passive:false});
+      });
+      var lastTouchEnd = 0;
+      document.addEventListener('touchstart', function(e){
+        if (e.touches.length > 1) e.preventDefault(); // pinch
+      }, {passive:false});
+      document.addEventListener('touchmove', function(e){ e.preventDefault(); }, {passive:false});
+      document.addEventListener('touchend', function(e){
+        var now = Date.now();
+        if (now - lastTouchEnd <= 350) e.preventDefault(); // double-tap zoom
+        lastTouchEnd = now;
+      }, {passive:false});
+      var canvas = document.querySelector("#unity-canvas");
+
+      // Shows a temporary message banner/ribbon for a few seconds, or
+      // a permanent error message on top of the canvas if type=='error'.
+      // If type=='warning', a yellow highlight color is used.
+      // Modify or remove this function to customize the visually presented
+      // way that non-critical warnings and error messages are presented to the
+      // user.
+      function unityShowBanner(msg, type) {
+        var warningBanner = document.querySelector("#unity-warning");
+        function updateBannerVisibility() {
+          warningBanner.style.display = warningBanner.children.length ? 'block' : 'none';
+        }
+        var div = document.createElement('div');
+        div.innerHTML = msg;
+        warningBanner.appendChild(div);
+        if (type == 'error') div.style = 'background: red; padding: 10px;';
+        else {
+          if (type == 'warning') div.style = 'background: yellow; padding: 10px;';
+          setTimeout(function() {
+            warningBanner.removeChild(div);
+            updateBannerVisibility();
+          }, 5000);
+        }
+        updateBannerVisibility();
+      }
+
+      var buildUrl = "Build";
+      var loaderUrl = buildUrl + "/WebGL.loader.js";
+      var config = {
+        arguments: [],
+        dataUrl: buildUrl + "/WebGL.data.unityweb",
+        frameworkUrl: buildUrl + "/WebGL.framework.js.unityweb",
+        codeUrl: buildUrl + "/WebGL.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "King Yarrr",
+        productName: "Apex Lean",
+        productVersion: "1.0",
+        showBanner: unityShowBanner,
+        // errorHandler: function(err, url, line) {
+        //    alert("error " + err + " occurred at line " + line);
+        //    // Return 'true' if you handled this error and don't want Unity
+        //    // to process it further, 'false' otherwise.
+        //    return true;
+        // },
+      };
+
+      // By default, Unity keeps WebGL canvas render target size matched with
+      // the DOM size of the canvas element (scaled by window.devicePixelRatio)
+      // Set this to false if you want to decouple this synchronization from
+      // happening inside the engine, and you would instead like to size up
+      // the canvas DOM size and WebGL render target sizes yourself.
+      // config.matchWebGLToCanvasSize = false;
+
+      // If you would like all file writes inside Unity Application.persistentDataPath
+      // directory to automatically persist so that the contents are remembered when
+      // the user revisits the site the next time, uncomment the following line:
+      // config.autoSyncPersistentDataPath = true;
+      // This autosyncing is currently not the default behavior to avoid regressing
+      // existing user projects that might rely on the earlier manual
+      // JS_FileSystem_Sync() behavior, but in future Unity version, this will be
+      // expected to change.
+
+      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+        // Mobile device style: fill the whole browser client area with the game canvas:
+
+        // Zoom-fix: JANGAN append meta viewport kedua (yang lama tanpa
+        // maximum-scale + shrink-to-fit=yes, iOS bisa pakai yang itu).
+        // Meta di <head> sudah maximum-scale=1.0 user-scalable=no.
+        document.querySelector("#unity-container").className = "unity-mobile";
+        canvas.className = "unity-mobile";
+
+        // Stage E: cap DPR at 2 (iPhone 13 DPR 3 = 2532px buffer is
+        // wasted GPU). Unity PerfManager adapts further by frame time;
+        // HD textures are never downscaled.
+        config.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+
+
+      } else {
+        // Desktop style: Render the game canvas in a window that can be maximized to fullscreen:
+        canvas.style.width = "1280px";
+        canvas.style.height = "720px";
+      }
+
+      // (custom #apex-loading overlay replaces the default bar)
+
+      // Canvas pin (zoom-fix): Unity sync buffer ke DOM canvas
+      // (matchWebGLToCanvasSize), DOM canvas dikunci 100dvw/100dvh.
+      // Resize/orientation/Safari toolbar: tegaskan lagi + scroll 0.
+      config.matchWebGLToCanvasSize = true;
+      function apexPinCanvas() {
+        var c = document.querySelector("#unity-canvas");
+        var box = document.querySelector("#unity-container");
+        if (box) { box.style.width = "100dvw"; box.style.height = "100dvh"; }
+        if (c) { c.style.width = "100dvw"; c.style.height = "100dvh"; }
+        window.scrollTo(0, 0);
+      }
+      window.addEventListener("resize", apexPinCanvas);
+      window.addEventListener("orientationchange", function(){ setTimeout(apexPinCanvas, 50); setTimeout(apexPinCanvas, 350); });
+      if (window.visualViewport) window.visualViewport.addEventListener("resize", apexPinCanvas);
+      apexPinCanvas();
+
+      // Loading watchdog: Unity progress stalls at 90% while wasm
+      // instantiates + GLBs load; on reload a hung fetch used to
+      // trap the user there forever. Show status, then retry button.
+      var apexT0 = Date.now(), apexPct = 0;
+      window.__apexWatchdog = setInterval(function(){
+        var el = document.querySelector("#apex-loading");
+        if (!el || el.style.display === "none") { clearInterval(window.__apexWatchdog); return; }
+        var sec = (Date.now() - apexT0) / 1000;
+        var tip = document.querySelector("#apex-tip");
+        if (sec > 25 && apexPct >= 85 && tip && !tip.dataset.warned) {
+          tip.dataset.warned = "1";
+          tip.innerHTML = "Hampir beres, lagi menyiapkan motor + track HD...<br>Kalau kelamaan, tap tombol di bawah.";
+        }
+        if (sec > 50 && !document.querySelector("#apex-retry")) {
+          var b = document.createElement("button");
+          b.id = "apex-retry"; b.textContent = "MUAT ULANG";
+          b.style.cssText = "margin-top:16px;padding:12px 28px;font-size:16px;font-weight:800;font-style:italic;color:#fff;background:#e01420;border:0;border-radius:8px";
+          b.onclick = function(){ location.href = location.pathname + "?v=" + Date.now(); };
+          el.appendChild(b);
+        }
+      }, 1000);
+      var script = document.createElement("script");
+      script.src = loaderUrl;
+      script.onload = () => {
+        createUnityInstance(canvas, config, (progress) => {
+          var pct = Math.round(100 * progress); apexPct = pct;
+          document.querySelector("#apex-bar").style.width = pct + "%";
+          document.querySelector("#apex-pct").textContent = pct + "%";
+              }).then((unityInstance) => {
+                window.unityInstance = unityInstance; // QA capture hook
+                document.querySelector("#apex-pct").textContent = "Menyiapkan motor..."; // hidden by Unity when ready (ApexHideLoading)
+                document.querySelector("#unity-fullscreen-button").onclick = () => {
+                  unityInstance.SetFullscreen(1);
+                };
+
+              }).catch((message) => {
+                var tip = document.querySelector("#apex-tip");
+                if (tip) tip.textContent = "Gagal loading: " + message + " — tap MUAT ULANG.";
+                apexT0 = Date.now() - 60000; // watchdog shows retry now
+              });
+            };
+
+      document.body.appendChild(script);
+
+    </script>
+  </body>
+</html>

@@ -1,0 +1,40 @@
+name: Apex Lean Unity Build
+# GameCI unity-builder. Requires the user's OWN Unity license secrets in
+# GitHub repo Settings > Secrets (never in chat/repo):
+#   UNITY_LICENSE  - contents of the .ulf from manual activation, OR
+#   UNITY_EMAIL + UNITY_PASSWORD + UNITY_SERIAL (Plus/Pro)
+# Personal license: activate once locally / via game-ci activation flow.
+# Without these secrets this workflow fails at activation - by design,
+# no license is faked.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        options: [WebGL, iOS]
+        default: WebGL
+jobs:
+  build:
+    runs-on: ${{ inputs.target == 'iOS' && 'macos-latest' || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: true }
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-${{ inputs.target }}-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          projectPath: .
+          unityVersion: 6000.3.31f1
+          targetPlatform: ${{ inputs.target }}
+          buildMethod: ApexLean.Editor.BuildScript.${{ inputs.target == 'iOS' && 'BuildIOS' || 'BuildWebGL' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apex-lean-${{ inputs.target }}
+          path: Builds/
